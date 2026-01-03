@@ -7,38 +7,19 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  ADMIN
-  MEMBER
-}
-
-enum ShiftStatus {
-  DRAFT
-  OFFERED
-  ASSIGNED
-  COMPLETED
-  CANCELLED
-}
-
-enum ClaimStatus {
-  PENDING
-  APPROVED
-  DENIED
-}
-
 model User {
   id             String         @id @default(cuid())
   email          String         @unique
   name           String
   passwordHash   String
   createdAt      DateTime       @default(now())
-  sessions       Session[]
-  memberships    Membership[]
-  shifts         Shift[]        @relation("ShiftCreator")
-  assignedShifts Shift[]        @relation("ShiftAssignee")
-  claims         ClaimRequest[]
-  availabilities Availability[]
   activities     Activity[]
+  availabilities Availability[]
+  claims         ClaimRequest[]
+  memberships    Membership[]
+  sessions       Session[]
+  assignedShifts Shift[]        @relation("ShiftAssignee")
+  shifts         Shift[]        @relation("ShiftCreator")
 }
 
 model Session {
@@ -57,10 +38,10 @@ model Team {
   name           String
   inviteCode     String         @unique
   createdAt      DateTime       @default(now())
+  activities     Activity[]
+  availabilities Availability[]
   memberships    Membership[]
   shifts         Shift[]
-  availabilities Availability[]
-  activities     Activity[]
 }
 
 model Membership {
@@ -69,30 +50,28 @@ model Membership {
   teamId    String
   role      Role     @default(MEMBER)
   createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, teamId])
   @@index([teamId])
 }
 
 model Shift {
-  id           String      @id @default(cuid())
+  id           String         @id @default(cuid())
   teamId       String
   createdById  String
   title        String
   startAt      DateTime
   endAt        DateTime
   notes        String?
-  status       ShiftStatus @default(DRAFT)
+  status       ShiftStatus    @default(DRAFT)
   assignedToId String?
-  createdAt    DateTime    @default(now())
-
-  team       Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  createdBy  User           @relation("ShiftCreator", fields: [createdById], references: [id])
-  assignedTo User?          @relation("ShiftAssignee", fields: [assignedToId], references: [id])
-  claims     ClaimRequest[]
+  createdAt    DateTime       @default(now())
+  claims       ClaimRequest[]
+  assignedTo   User?          @relation("ShiftAssignee", fields: [assignedToId], references: [id])
+  createdBy    User           @relation("ShiftCreator", fields: [createdById], references: [id])
+  team         Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   @@index([teamId, startAt])
 }
@@ -104,9 +83,8 @@ model ClaimRequest {
   status    ClaimStatus @default(PENDING)
   message   String?
   createdAt DateTime    @default(now())
-
-  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shift     Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([shiftId, userId])
   @@index([shiftId])
@@ -116,11 +94,10 @@ model Availability {
   id        String   @id @default(cuid())
   userId    String
   teamId    String
-  date      DateTime // UTC midnight
+  date      DateTime
   available Boolean  @default(true)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, teamId, date])
   @@index([teamId, date])
@@ -133,9 +110,27 @@ model Activity {
   type      String
   message   String
   createdAt DateTime @default(now())
-
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id])
 
   @@index([teamId, createdAt])
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum ShiftStatus {
+  DRAFT
+  OFFERED
+  ASSIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  DENIED
 }
