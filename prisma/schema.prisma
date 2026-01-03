@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum ShiftStatus {
+  DRAFT
+  OFFERED
+  ASSIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  DENIED
+}
+
+model User {
+  id             String         @id @default(cuid())
+  email          String         @unique
+  name           String
+  passwordHash   String
+  createdAt      DateTime       @default(now())
+  sessions       Session[]
+  memberships    Membership[]
+  shifts         Shift[]        @relation("ShiftCreator")
+  assignedShifts Shift[]        @relation("ShiftAssignee")
+  claims         ClaimRequest[]
+  availabilities Availability[]
+  activities     Activity[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Team {
+  id             String         @id @default(cuid())
+  name           String
+  inviteCode     String         @unique
+  createdAt      DateTime       @default(now())
+  memberships    Membership[]
+  shifts         Shift[]
+  availabilities Availability[]
+  activities     Activity[]
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  teamId    String
+  role      Role     @default(MEMBER)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId])
+  @@index([teamId])
+}
+
+model Shift {
+  id           String      @id @default(cuid())
+  teamId       String
+  createdById  String
+  title        String
+  startAt      DateTime
+  endAt        DateTime
+  notes        String?
+  status       ShiftStatus @default(DRAFT)
+  assignedToId String?
+  createdAt    DateTime    @default(now())
+
+  team       Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy  User           @relation("ShiftCreator", fields: [createdById], references: [id])
+  assignedTo User?          @relation("ShiftAssignee", fields: [assignedToId], references: [id])
+  claims     ClaimRequest[]
+
+  @@index([teamId, startAt])
+}
+
+model ClaimRequest {
+  id        String      @id @default(cuid())
+  shiftId   String
+  userId    String
+  status    ClaimStatus @default(PENDING)
+  message   String?
+  createdAt DateTime    @default(now())
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shiftId, userId])
+  @@index([shiftId])
+}
+
+model Availability {
+  id        String   @id @default(cuid())
+  userId    String
+  teamId    String
+  date      DateTime // UTC midnight
+  available Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId, date])
+  @@index([teamId, date])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String?
+  type      String
+  message   String
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, createdAt])
+}
